@@ -1,0 +1,209 @@
+{
+  "name": "AI 기술 뉴스 다이제스트",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "trg",
+      "name": "Daily 8AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [-192, -64]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "value": 3, "name": "daysBack", "id": "daysBack", "type": "number" },
+            { "value": 20, "name": "maxItems", "id": "maxItems", "type": "number" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "settings",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-32, -32],
+      "notes": "기간/개수 조정 노드. daysBack: 검색 일수, maxItems: 메일에 포함할 최대 기사 수"
+    },
+    {
+      "parameters": { "url": "https://techcrunch.com/category/artificial-intelligence/feed/", "options": {} },
+      "id": "rss0",
+      "name": "TechCrunch AI",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [240, -272]
+    },
+    {
+      "parameters": { "url": "https://www.technologyreview.com/topic/artificial-intelligence/feed/", "options": {} },
+      "id": "rss1",
+      "name": "MIT Tech Review AI",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [240, -160]
+    },
+    {
+      "parameters": { "url": "https://venturebeat.com/category/ai/feed/", "options": {} },
+      "id": "rssvb",
+      "name": "VentureBeat AI",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [240, -48]
+    },
+    {
+      "parameters": { "url": "https://www.artificialintelligence-news.com/feed/", "options": {} },
+      "id": "rss3",
+      "name": "AI News (aitn)",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [240, 64]
+    },
+    {
+      "parameters": { "url": "https://arstechnica.com/ai/feed/", "options": {} },
+      "id": "rss4",
+      "name": "Ars Technica AI",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [240, 192]
+    },
+    {
+      "parameters": { "url": "https://www.wired.com/feed/tag/ai/latest/rss", "options": {} },
+      "id": "rss5",
+      "name": "Wired AI",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [240, 320]
+    },
+    {
+      "parameters": { "url": "https://blog.google/technology/ai/rss/", "options": {} },
+      "id": "rss6",
+      "name": "Google AI Blog",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [240, 432]
+    },
+    {
+      "parameters": { "url": "https://www.zdnet.com/topic/artificial-intelligence/rss.xml", "options": {} },
+      "id": "rss7",
+      "name": "ZDNet AI",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [240, 560]
+    },
+    {
+      "parameters": { "numberInputs": 8 },
+      "id": "mrg",
+      "name": "Merge RSS",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [496, -96]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Settings').first().json;\nconst days = Number(cfg.daysBack) > 0 ? Number(cfg.daysBack) : 3;\nconst max  = Number(cfg.maxItems) > 0 ? Number(cfg.maxItems) : 20;\nconst all = $input.all().map(i => i.json);\nconst since = Date.now() - days*24*60*60*1000;\nconst seen = new Set();\nconst picked = [];\nfor (const a of all) {\n  if (!a || !a.link || !a.title) continue;\n  const t = new Date(a.isoDate || a.pubDate || 0).getTime();\n  if (t < since) continue;\n  if (seen.has(a.link)) continue;\n  seen.add(a.link);\n  picked.push(a);\n}\npicked.sort((a,b) => new Date(b.isoDate||b.pubDate||0) - new Date(a.isoDate||a.pubDate||0));\nconst top = picked.slice(0, max).map(a => ({\n  title: a.title,\n  link: a.link,\n  snippet: String(a.contentSnippet || a.content || '').replace(/<[^>]+>/g,'').slice(0, 600),\n  pubDate: a.isoDate || a.pubDate\n}));\nreturn [{ json: { items: top, count: top.length, daysBack: days, generatedAt: new Date().toISOString() } }];"
+      },
+      "id": "agg",
+      "name": "Merge & Filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [720, 0]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-5.4-mini"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "당신은 한국어 IT 뉴스 큐레이터입니다. 주어진 영문 AI 뉴스 목록을 한국어로 핵심만 요약하세요. 각 항목은 2-3문장으로 압축하고, 반드시 원문 링크를 포함하는 HTML로 출력하세요. 출력 형식: <ol><li><b>제목</b><br>요약 본문<br><a href='링크'>원문 보기</a></li>...</ol>. 다른 설명 없이 HTML만 반환."
+            },
+            {
+              "content": "={{ JSON.stringify($json.items) }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "ai",
+      "name": "Summarize (GPT)",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.2,
+      "position": [960, 0],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "openAiApi": {
+          "id": "",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "보낸사람이름 <your-gmail@gmail.com>",
+        "toEmail": "받는사람@example.com",
+        "subject": "=[AI 뉴스 다이제스트] {{ $now.format('yyyy-MM-dd') }} (최근 {{ $('Settings').first().json.daysBack }}일)",
+        "html": "=<h2>AI 기술 뉴스 다이제스트</h2><p>최근 {{ $('Settings').first().json.daysBack }}일 주요 기사 요약입니다.</p>{{ ($json.output && $json.output[0] && $json.output[0].content && $json.output[0].content.find(c => c.type === 'output_text')) ? $json.output[0].content.find(c => c.type === 'output_text').text : ($json.content || $json.text || '(요약 생성 실패)') }}<hr><small>n8n 자동 발송 · 생성 시각: {{ $now.toISO() }}</small>",
+        "options": {}
+      },
+      "id": "mail",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1200, 0],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "Gmail SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 8AM": {
+      "main": [[{ "node": "Settings", "type": "main", "index": 0 }]]
+    },
+    "Settings": {
+      "main": [[
+        { "node": "TechCrunch AI", "type": "main", "index": 0 },
+        { "node": "MIT Tech Review AI", "type": "main", "index": 0 },
+        { "node": "VentureBeat AI", "type": "main", "index": 0 },
+        { "node": "AI News (aitn)", "type": "main", "index": 0 },
+        { "node": "Ars Technica AI", "type": "main", "index": 0 },
+        { "node": "Wired AI", "type": "main", "index": 0 },
+        { "node": "Google AI Blog", "type": "main", "index": 0 },
+        { "node": "ZDNet AI", "type": "main", "index": 0 }
+      ]]
+    },
+    "TechCrunch AI":      { "main": [[{ "node": "Merge RSS", "type": "main", "index": 0 }]] },
+    "MIT Tech Review AI": { "main": [[{ "node": "Merge RSS", "type": "main", "index": 1 }]] },
+    "VentureBeat AI":     { "main": [[{ "node": "Merge RSS", "type": "main", "index": 2 }]] },
+    "AI News (aitn)":     { "main": [[{ "node": "Merge RSS", "type": "main", "index": 3 }]] },
+    "Ars Technica AI":    { "main": [[{ "node": "Merge RSS", "type": "main", "index": 4 }]] },
+    "Wired AI":           { "main": [[{ "node": "Merge RSS", "type": "main", "index": 5 }]] },
+    "Google AI Blog":     { "main": [[{ "node": "Merge RSS", "type": "main", "index": 6 }]] },
+    "ZDNet AI":           { "main": [[{ "node": "Merge RSS", "type": "main", "index": 7 }]] },
+    "Merge RSS":      { "main": [[{ "node": "Merge & Filter", "type": "main", "index": 0 }]] },
+    "Merge & Filter": { "main": [[{ "node": "Summarize (GPT)", "type": "main", "index": 0 }]] },
+    "Summarize (GPT)": { "main": [[{ "node": "Send Email", "type": "main", "index": 0 }]] }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Seoul"
+  },
+  "pinData": {}
+}

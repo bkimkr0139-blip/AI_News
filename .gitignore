@@ -1,0 +1,23 @@
+# 비밀이 들어갈 수 있는 파일들
+.env
+.env.*
+*.key
+*.pem
+*credentials*.json
+*secret*
+
+# n8n 인스턴스 데이터 (혹시 모를 실수 방지)
+.n8n/
+.cache/
+n8n.sqlite*
+config
+
+# OS / 에디터
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# 로그
+*.log
